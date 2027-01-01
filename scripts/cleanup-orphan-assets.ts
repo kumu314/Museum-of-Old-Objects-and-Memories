@@ -2,6 +2,7 @@ import { readdir, rm, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { getServerConfig } from '../src/server/config';
 import { getPool } from '../src/server/db/pool';
+import { parseCleanupOptions } from './cleanup-options';
 
 /**
  * 孤儿素材巡检。默认只报告，不动磁盘；`--apply` 才删除。
@@ -18,14 +19,7 @@ import { getPool } from '../src/server/db/pool';
  */
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
-const args = process.argv.slice(2);
-const apply = args.includes('--apply');
-const ageArgument = args.find((argument) => argument.startsWith('--min-age-hours='));
-const minimumAgeHours = ageArgument === undefined ? 24 : Number(ageArgument.slice('--min-age-hours='.length));
-if (!Number.isFinite(minimumAgeHours) || minimumAgeHours < 0) throw new Error('--min-age-hours must be a non-negative number.');
-for (const argument of args) {
-  if (argument !== '--apply' && !argument.startsWith('--min-age-hours=')) throw new Error('Usage: cleanup-orphan-assets.ts [--apply] [--min-age-hours=24]');
-}
+const { apply, minimumAgeHours } = parseCleanupOptions(process.argv.slice(2));
 
 const pool = getPool();
 const uploadDir = getServerConfig().uploadDir;
